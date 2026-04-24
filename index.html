@@ -1,0 +1,1402 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chaterbox</title>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Syne:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #070b14;
+    --surface: #0d1526;
+    --panel: #111827;
+    --border: #1e293b;
+    --accent: #3b82f6;
+    --accent2: #06b6d4;
+    --danger: #ef4444;
+    --success: #10b981;
+    --warn: #f59e0b;
+    --text: #e2e8f0;
+    --muted: #64748b;
+    --me-bg: #1d4ed8;
+    --other-bg: #1e293b;
+    --radius: 10px;
+    --font-main: "Syne", sans-serif;
+    --font-mono: "JetBrains Mono", monospace;
+  }
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: var(--font-main); background: var(--bg); color: var(--text); height: var(--app-height, 100vh); overflow: hidden; }
+  .page { display: none; height: var(--app-height, 100vh); flex-direction: column; min-height: 0; }
+  .page.active { display: flex; }
+  .top-bar { display: flex; align-items: center; gap: 12px; padding: 14px 20px; background: var(--panel); border-bottom: 1px solid var(--border); flex-shrink: 0; }
+  .top-bar h2 { font-size: 1rem; font-weight: 700; letter-spacing: 0.05em; }
+  .badge { font-family: var(--font-mono); font-size: 0.7rem; background: var(--accent); color: #fff; padding: 2px 8px; border-radius: 20px; }
+  .badge-muted { background: var(--surface); color: var(--muted); border: 1px solid var(--border); }
+  .badge-online { background: rgba(16,185,129,0.2); color: var(--success); border: 1px solid var(--success); }
+  .badge-offline { background: rgba(100,116,139,0.2); color: var(--muted); border: 1px solid var(--muted); }
+  .btn { display: inline-flex; align-items: center; gap: 6px; padding: 10px 18px; border: none; border-radius: var(--radius); font-family: var(--font-main); font-size: 0.875rem; font-weight: 600; cursor: pointer; transition: all 0.15s; white-space: nowrap; }
+  .btn-primary { background: var(--accent); color: #fff; }
+  .btn-secondary { background: var(--surface); color: var(--text); border: 1px solid var(--border); }
+  .btn-danger { background: var(--danger); color: #fff; }
+  .btn-success { background: var(--success); color: #fff; }
+  .btn-warn { background: var(--warn); color: #000; }
+  .btn-ghost { background: transparent; color: var(--muted); border: 1px solid var(--border); }
+  .btn:hover { filter: brightness(1.15); transform: translateY(-1px); }
+  .btn:active { filter: brightness(0.9); transform: none; }
+  .btn-sm { padding: 6px 12px; font-size: 0.8rem; }
+  .inp { width: 100%; padding: 11px 14px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); color: var(--text); font-family: var(--font-main); font-size: 0.9rem; outline: none; transition: border-color 0.15s; }
+  .inp:focus { border-color: var(--accent); }
+  .inp::placeholder { color: var(--muted); }
+  select.inp { cursor: pointer; }
+  .hint-text { font-size: 0.78rem; min-height: 18px; color: var(--muted); margin-top: -4px; }
+  .hint-ok { color: var(--success); }
+  .hint-warn { color: var(--warn); }
+  .hint-error { color: var(--danger); }
+  #joinPage { justify-content: center; align-items: center; background: radial-gradient(ellipse at 60% 30%, #0f2040 0%, var(--bg) 70%); }
+  .join-card { width: 100%; max-width: 380px; background: var(--panel); border: 1px solid var(--border); border-radius: 16px; padding: 36px 32px; display: flex; flex-direction: column; gap: 14px; box-shadow: 0 24px 60px rgba(0,0,0,0.5); }
+  .join-logo { text-align: center; margin-bottom: 8px; }
+  .join-logo .logo-icon { font-size: 2.2rem; display: block; margin-bottom: 6px; }
+  .join-logo h1 { font-size: 1.4rem; font-weight: 700; background: linear-gradient(135deg, var(--accent), var(--accent2)); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text; }
+  .join-logo p { font-size: 0.8rem; color: var(--muted); margin-top: 4px; }
+  .join-divider { height: 1px; background: var(--border); }
+  .join-actions { display: flex; gap: 10px; }
+  .join-actions .btn { flex: 1; justify-content: center; }
+  #chatTopBar { justify-content: space-between; }
+  #chatTopBar .left { display: flex; align-items: center; gap: 10px; }
+  #chatTopBar .right { display: flex; gap: 8px; }
+  #roomLabel { font-family: var(--font-mono); font-size: 0.75rem; color: var(--accent2); }
+  #messages { flex: 1; overflow-y: auto; padding: 16px; display: flex; flex-direction: column; gap: 6px; scroll-behavior: smooth; min-height: 0; }
+  #messages::-webkit-scrollbar { width: 4px; }
+  #messages::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+  .msg { max-width: 72%; padding: 10px 14px; border-radius: 12px; font-size: 0.88rem; line-height: 1.5; animation: fadeUp 0.2s ease; }
+  @keyframes fadeUp { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+  .msg.me { background: var(--me-bg); align-self: flex-end; border-bottom-right-radius: 3px; }
+  .msg.other { background: var(--other-bg); align-self: flex-start; border-bottom-left-radius: 3px; }
+  .msg .msg-name { font-size: 0.72rem; font-weight: 700; opacity: 0.7; margin-bottom: 3px; }
+  .msg .msg-time { font-size: 0.68rem; opacity: 0.45; margin-top: 4px; text-align: right; font-family: var(--font-mono); }
+  .no-msgs { text-align: center; color: var(--muted); font-size: 0.85rem; margin-top: 40px; }
+  .day-divider { align-self: center; font-size: 0.72rem; color: var(--muted); background: var(--surface); border: 1px solid var(--border); border-radius: 20px; padding: 4px 10px; margin: 10px 0 6px; }
+  .typing-indicator { padding: 0 16px 8px; font-size: 0.78rem; color: var(--accent2); min-height: 20px; }
+  #mediaStrip { background: var(--panel); border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); padding: 10px 16px; flex-shrink: 0; }
+  #mediaStrip .media-row { display: flex; gap: 8px; align-items: center; }
+  #player { margin-top: 8px; border-radius: var(--radius); overflow: hidden; }
+  #player iframe { display: block; width: 100%; }
+  #inputBar { display: flex; flex-direction: column; gap: 8px; padding: 12px 16px calc(12px + env(safe-area-inset-bottom)); background: var(--panel); border-top: 1px solid var(--border); flex-shrink: 0; position: sticky; bottom: 0; z-index: 5; }
+  #inputBar .send-row { display: flex; gap: 8px; }
+  #inputBar .send-row .inp { flex: 1; }
+  #adminPage { overflow: hidden; }
+  #adminBody { flex: 1; overflow-y: auto; padding: 20px; display: flex; flex-direction: column; gap: 20px; }
+  .admin-section { background: var(--panel); border: 1px solid var(--border); border-radius: 14px; padding: 20px; }
+  .admin-section h3 { font-size: 0.85rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); margin-bottom: 14px; }
+  .field-row { display: flex; gap: 10px; align-items: flex-end; flex-wrap: wrap; }
+  .field-row .inp { flex: 1; min-width: 120px; }
+  .room-card { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px; margin-bottom: 10px; }
+  .room-card:last-child { margin-bottom: 0; }
+  .room-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+  .room-title { font-family: var(--font-mono); font-weight: 700; font-size: 0.95rem; color: var(--accent2); }
+  .status-badge { font-size: 0.7rem; font-weight: 700; padding: 3px 10px; border-radius: 20px; letter-spacing: 0.05em; }
+  .status-active { background: rgba(16,185,129,0.15); color: var(--success); border: 1px solid var(--success); }
+  .status-closed { background: rgba(239,68,68,0.12); color: var(--danger); border: 1px solid var(--danger); }
+  .room-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+  .room-meta { font-size: 0.78rem; color: var(--muted); margin-bottom: 10px; font-family: var(--font-mono); }
+  .chat-history { display: none; background: var(--bg); border: 1px solid var(--border); border-radius: 8px; padding: 10px; margin-top: 10px; max-height: 180px; overflow-y: auto; font-size: 0.78rem; font-family: var(--font-mono); line-height: 1.6; }
+  .chat-history .h-msg { color: var(--muted); padding: 2px 0; border-bottom: 1px solid var(--border); }
+  .chat-history .h-msg:last-child { border-bottom: none; }
+  .chat-history .h-name { color: var(--accent2); font-weight: 600; }
+  .chat-history .h-time { color: var(--warn); }
+  .empty-rooms { text-align: center; color: var(--muted); font-size: 0.85rem; padding: 30px 0; }
+  #toast { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%) translateY(80px); background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 12px 22px; font-size: 0.875rem; font-weight: 600; color: var(--text); transition: transform 0.3s ease; z-index: 9999; white-space: nowrap; box-shadow: 0 8px 30px rgba(0,0,0,0.5); }
+  #toast.show { transform: translateX(-50%) translateY(0); }
+  #toast.t-success { border-color: var(--success); color: var(--success); }
+  #toast.t-error { border-color: var(--danger); color: var(--danger); }
+  #toast.t-warn { border-color: var(--warn); color: var(--warn); }
+  #modal-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.7); z-index: 8000; align-items: center; justify-content: center; }
+  #modal-overlay.open { display: flex; }
+  #modal-box { background: var(--panel); border: 1px solid var(--border); border-radius: 16px; padding: 28px; width: 90%; max-width: 340px; display: flex; flex-direction: column; gap: 14px; }
+  #modal-box h3 { font-size: 1rem; font-weight: 700; }
+  #modal-box p { font-size: 0.85rem; color: var(--muted); }
+  #modal-actions { display: flex; gap: 10px; margin-top: 4px; }
+  #modal-actions .btn { flex: 1; justify-content: center; }
+  #loader { display: none; position: fixed; inset: 0; background: rgba(7,11,20,0.85); z-index: 9000; align-items: center; justify-content: center; flex-direction: column; gap: 14px; }
+  #loader.show { display: flex; }
+  .spinner { width: 36px; height: 36px; border: 3px solid var(--border); border-top-color: var(--accent); border-radius: 50%; animation: spin 0.7s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  #loader p { font-size: 0.85rem; color: var(--muted); }
+  @supports (height: 100dvh) {
+    body, .page { height: 100dvh; }
+  }
+</style>
+</head>
+<body>
+<div id="joinPage" class="page">
+  <div class="join-card">
+    <div class="join-logo">
+      <span class="logo-icon">💬</span>
+      <h1>Chaterbox</h1>
+      <p>Private encrypted rooms</p>
+    </div>
+    <div class="join-divider"></div>
+    <select class="inp" id="roleSelect">
+      <option value="">Select your role…</option>
+      <option value="A">Person A</option>
+      <option value="B">Person B</option>
+    </select>
+    <input class="inp" id="nameInput" placeholder="Display name (required)">
+    <input class="inp" id="passInput" type="password" placeholder="Room password">
+    <div id="nameHint" class="hint-text"></div>
+    <div class="join-actions">
+      <button class="btn btn-primary" onclick="join()">🚀 Join Chat</button>
+      <button class="btn btn-secondary" onclick="openAdmin()">🔧 Admin</button>
+    </div>
+    <button class="btn btn-ghost" onclick="logoutExistingSession()">🔓 Logout Existing Session</button>
+  </div>
+</div>
+<div id="chatPage" class="page">
+  <div class="top-bar" id="chatTopBar">
+    <div class="left">
+      <span id="roomLabel">—</span>
+      <span class="badge" id="roleLabel">—</span>
+      <span class="badge badge-muted" id="presenceLabel">Offline</span>
+    </div>
+    <div class="right">
+      <span class="badge badge-muted" id="unreadBadge" style="display:none">0 new</span>
+      <button class="btn btn-ghost btn-sm" onclick="changeMyPassword()">🔑 Password</button>
+    </div>
+  </div>
+  <div id="messages">
+    <div class="no-msgs" id="noMsgs">No messages yet. Say hello! 👋</div>
+  </div>
+  <div class="typing-indicator" id="typingIndicator"></div>
+  <div id="mediaStrip">
+    <div class="media-row">
+      <input class="inp" id="mediaLink" placeholder="YouTube link…">
+      <button class="btn btn-secondary btn-sm" onclick="setMedia()">▶ Set</button>
+      <button class="btn btn-danger btn-sm" onclick="removeMedia()">✕ Remove</button>
+    </div>
+    <div id="player"></div>
+  </div>
+  <div id="inputBar">
+    <div class="back-row" style="display:flex">
+      <button class="btn btn-ghost btn-sm" onclick="confirmExit()">⬅ Back to Join</button>
+    </div>
+    <div class="send-row">
+      <input class="inp" id="msgBox" placeholder="Type a message…">
+      <button class="btn btn-primary" id="sendBtn" onclick="send()">Send ➤</button>
+    </div>
+  </div>
+</div>
+<div id="adminPage" class="page">
+  <div class="top-bar">
+    <button class="btn btn-ghost btn-sm" onclick="goJoin()">⬅ Back</button>
+    <h2>🔧 Admin Panel</h2>
+  </div>
+  <div id="adminBody">
+    <div class="admin-section">
+      <h3>🔐 Change Admin Password</h3>
+      <div class="field-row">
+        <input class="inp" id="oldAdminPass" type="password" placeholder="Current password">
+        <input class="inp" id="newAdminPass" type="password" placeholder="New password">
+        <button class="btn btn-warn btn-sm" onclick="changeAdminPassword()">Update</button>
+      </div>
+    </div>
+    <div class="admin-section">
+      <h3>➕ Create Room</h3>
+      <div class="field-row">
+        <input class="inp" id="passA" type="password" placeholder="Password for Person A">
+        <input class="inp" id="passB" type="password" placeholder="Password for Person B">
+        <button class="btn btn-success btn-sm" onclick="createRoom()">Create</button>
+      </div>
+    </div>
+    <div class="admin-section">
+      <h3>🏠 All Rooms</h3>
+      <div id="roomsList"><div class="empty-rooms">Loading…</div></div>
+    </div>
+  </div>
+</div>
+<div id="modal-overlay">
+  <div id="modal-box">
+    <h3 id="modal-title">Confirm</h3>
+    <p id="modal-msg"></p>
+    <div id="modal-actions">
+      <button class="btn btn-ghost" onclick="closeModal()">Cancel</button>
+      <button class="btn btn-primary" id="modal-ok">OK</button>
+    </div>
+  </div>
+</div>
+<div id="toast"></div>
+<div id="loader"><div class="spinner"></div><p id="loaderMsg">Loading…</p></div>
+
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+<script>
+const firebaseConfig = {
+  apiKey: "AIzaSyAmEU1DOvIXfYQBH7smbG-a7tXMVFLJclU",
+  authDomain: "chatsystem-81e93.firebaseapp.com",
+  databaseURL: "https://chatsystem-81e93-default-rtdb.asia-southeast1.firebasedatabase.app",
+  projectId: "chatsystem-81e93",
+  storageBucket: "chatsystem-81e93.appspot.com",
+  messagingSenderId: "470178232002",
+  appId: "1:470178232002:web:36b9d7188214924d1a6d5b"
+};
+firebase.initializeApp(firebaseConfig);
+const db = firebase.database();
+
+let currentRoom = null;
+let myRole = "";
+let userName = "";
+let msgListener = null;
+let mediaListener = null;
+let presenceListener = null;
+let typingListener = null;
+let roomsListenerOn = false;
+let isSending = false;
+const MAX_MESSAGE_LEN = 1200;
+let typingTimeout = null;
+let isTypingSent = false;
+let unreadCount = 0;
+let knownMessageIds = new Set();
+let otherPresence = { online: false, lastSeen: 0 };
+let presenceTick = null;
+let ytPlayer = null;
+let ytReady = false;
+let ytApiLoading = false;
+let mediaSyncTimer = null;
+let applyingRemoteMedia = false;
+let lastMediaStateTs = 0;
+const mediaClientId = "c_" + Math.random().toString(36).slice(2, 10);
+let lastPublishedMediaTs = 0;
+let currentVideoId = "";
+const mySessionId = "s_" + Math.random().toString(36).slice(2, 12);
+let sessionLockTimer = null;
+const ROLE_LOCK_STALE_MS = 12000;
+const FUTURE_LOCK_GRACE_MS = 30000;
+const baseTitle = document.title;
+
+const ADMIN_PASS_KEY = "adminPassV2";
+
+function showPage(id) {
+  document.querySelectorAll(".page").forEach(function(p) { p.classList.remove("active"); });
+  document.getElementById(id).classList.add("active");
+}
+
+function scrollMessagesToBottom(smooth) {
+  const box = document.getElementById("messages");
+  if (!box) return;
+  box.scrollTo({
+    top: box.scrollHeight,
+    behavior: smooth ? "smooth" : "auto"
+  });
+}
+
+function setSendButtonState(disabled) {
+  const btn = document.getElementById("sendBtn");
+  if (!btn) return;
+  btn.disabled = !!disabled;
+  btn.style.opacity = disabled ? "0.7" : "1";
+  btn.textContent = disabled ? "Sending..." : "Send ➤";
+}
+
+function setUnreadCount(n) {
+  unreadCount = Math.max(0, n || 0);
+  const badge = document.getElementById("unreadBadge");
+  if (!badge) return;
+  if (unreadCount > 0) {
+    badge.style.display = "inline-flex";
+    badge.textContent = unreadCount + " new";
+    document.title = "(" + unreadCount + ") " + baseTitle;
+  } else {
+    badge.style.display = "none";
+    document.title = baseTitle;
+  }
+}
+
+function formatDayLabel(ts) {
+  const d = new Date(ts);
+  const today = new Date();
+  const yesterday = new Date();
+  yesterday.setDate(today.getDate() - 1);
+  const same = function(a, b) {
+    return a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
+  };
+  if (same(d, today)) return "Today";
+  if (same(d, yesterday)) return "Yesterday";
+  return d.toLocaleDateString([], { day: "2-digit", month: "short", year: "numeric" });
+}
+
+function formatTime(ts, fallback) {
+  if (ts) return new Date(ts).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+  return fallback || "";
+}
+
+function updatePresenceLabel(state) {
+  const el = document.getElementById("presenceLabel");
+  if (!el) return;
+  if (state === "online") {
+    el.textContent = "Online";
+    el.className = "badge badge-online";
+  } else {
+    el.textContent = "Offline";
+    el.className = "badge badge-offline";
+  }
+}
+
+function formatRelativeLastSeen(ts) {
+  if (!ts) return "Offline";
+  const diffSec = Math.max(1, Math.floor((Date.now() - ts) / 1000));
+  if (diffSec < 60) return "Last seen just now";
+  if (diffSec < 3600) return "Last seen " + Math.floor(diffSec / 60) + "m ago";
+  if (diffSec < 86400) return "Last seen " + Math.floor(diffSec / 3600) + "h ago";
+  return "Last seen " + Math.floor(diffSec / 86400) + "d ago";
+}
+
+function renderPresenceStatus() {
+  if (otherPresence.online) {
+    updatePresenceLabel("online");
+    return;
+  }
+  const el = document.getElementById("presenceLabel");
+  if (!el) return;
+  el.className = "badge badge-offline";
+  el.textContent = formatRelativeLastSeen(otherPresence.lastSeen);
+}
+
+function setTypingState(isTyping) {
+  if (!currentRoom || !myRole) return;
+  if (isTypingSent === isTyping) return;
+  isTypingSent = isTyping;
+  db.ref("rooms/" + currentRoom + "/presence/" + myRole + "/typing").set(isTyping).catch(function() {});
+}
+
+function setupPresence() {
+  if (!currentRoom || !myRole) return;
+  const myRef = db.ref("rooms/" + currentRoom + "/presence/" + myRole);
+  myRef.update({
+    name: userName || ("Person " + myRole),
+    online: true,
+    typing: false,
+    lastSeen: Date.now()
+  }).catch(function() {});
+  myRef.onDisconnect().update({
+    online: false,
+    typing: false,
+    lastSeen: Date.now()
+  });
+}
+
+function clearPresence() {
+  if (!currentRoom || !myRole) return;
+  db.ref("rooms/" + currentRoom + "/presence/" + myRole).update({
+    online: false,
+    typing: false,
+    lastSeen: Date.now()
+  }).catch(function() {});
+}
+
+let toastTimer;
+function toast(msg, type) {
+  const el = document.getElementById("toast");
+  el.textContent = msg;
+  el.className = "show" + (type ? " t-" + type : "");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(function() { el.className = ""; }, 3000);
+}
+
+function showLoader(msg) {
+  document.getElementById("loaderMsg").textContent = msg || "Loading…";
+  document.getElementById("loader").classList.add("show");
+}
+function hideLoader() {
+  document.getElementById("loader").classList.remove("show");
+}
+
+function modal(title, msg, okLabel, okClass, cb) {
+  document.getElementById("modal-title").textContent = title;
+  document.getElementById("modal-msg").textContent = msg;
+  const ok = document.getElementById("modal-ok");
+  ok.textContent = okLabel || "OK";
+  ok.className = "btn " + (okClass || "btn-primary");
+  ok.onclick = function() { closeModal(); if (cb) cb(); };
+  document.getElementById("modal-overlay").classList.add("open");
+}
+
+function modalInput(title, msg, placeholder, okLabel, okClass, cb) {
+  document.getElementById("modal-title").textContent = title;
+  document.getElementById("modal-msg").textContent = msg;
+  const old = document.getElementById("modal-box").querySelector(".minput");
+  if (old) old.remove();
+  const inp = document.createElement("input");
+  inp.type = "password";
+  inp.className = "inp minput";
+  inp.placeholder = placeholder || "";
+  document.getElementById("modal-box").insertBefore(inp, document.getElementById("modal-actions"));
+  const ok = document.getElementById("modal-ok");
+  ok.textContent = okLabel || "OK";
+  ok.className = "btn " + (okClass || "btn-primary");
+  ok.onclick = function() {
+    const val = inp.value.trim();
+    closeModal();
+    if (cb) cb(val);
+  };
+  inp.onkeydown = function(e) { if (e.key === "Enter") ok.click(); };
+  document.getElementById("modal-overlay").classList.add("open");
+  setTimeout(function() { inp.focus(); }, 120);
+}
+
+function closeModal() {
+  const inp = document.getElementById("modal-box").querySelector(".minput");
+  if (inp) inp.remove();
+  document.getElementById("modal-overlay").classList.remove("open");
+}
+
+function getAdminPass() {
+  return localStorage.getItem(ADMIN_PASS_KEY) || "";
+}
+function saveAdminPass(p) {
+  localStorage.setItem(ADMIN_PASS_KEY, p);
+}
+
+function esc(s) {
+  return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+}
+
+function openAdmin() {
+  const configured = !!getAdminPass();
+  modalInput(
+    "🔧 Admin Access",
+    configured ? "Enter admin password." : "Set a new admin password (first-time setup).",
+    configured ? "Admin password…" : "Create admin password…",
+    configured ? "Unlock" : "Set",
+    "btn-warn",
+    function(entered) {
+      if (!entered) return toast("Password is required", "warn");
+      if (!configured) {
+        if (entered.length < 6) return toast("Use at least 6 characters", "warn");
+        saveAdminPass(entered);
+        toast("Admin password set ✓", "success");
+        showPage("adminPage");
+        loadRooms();
+        return;
+      }
+      if (entered !== getAdminPass()) return toast("Wrong admin password", "error");
+      showPage("adminPage");
+      loadRooms();
+    }
+  );
+}
+
+function changeAdminPassword() {
+  const oldP = document.getElementById("oldAdminPass").value.trim();
+  const newP = document.getElementById("newAdminPass").value.trim();
+  if (!oldP || !newP) return toast("Fill both fields", "warn");
+  if (oldP !== getAdminPass()) return toast("Current password is wrong", "error");
+  if (newP.length < 6) return toast("New password min 6 characters", "warn");
+  saveAdminPass(newP);
+  document.getElementById("oldAdminPass").value = "";
+  document.getElementById("newAdminPass").value = "";
+  toast("Admin password updated ✓", "success");
+}
+
+function checkConflict(rooms, a, b, skipRoom) {
+  for (const r in rooms) {
+    if (r === skipRoom) continue;
+    const rm = rooms[r];
+    if (rm.passA === a || rm.passB === a) return "Password A already used in " + r;
+    if (rm.passA === b || rm.passB === b) return "Password B already used in " + r;
+  }
+  return null;
+}
+
+function createRoom() {
+  const a = document.getElementById("passA").value.trim();
+  const b = document.getElementById("passB").value.trim();
+  if (!a || !b) return toast("Enter both passwords", "warn");
+  if (a === b) return toast("Passwords must be different", "warn");
+  if (a.length < 3 || b.length < 3) return toast("Min 3 characters each", "warn");
+
+  showLoader("Creating room…");
+  db.ref("rooms").once("value").then(function(snap) {
+    const rooms = snap.val() || {};
+    const conflict = checkConflict(rooms, a, b, null);
+    if (conflict) {
+      hideLoader();
+      return toast(conflict, "error");
+    }
+    return db.ref("meta/roomCounter").transaction(function(x) {
+      return (x || 0) + 1;
+    }).then(function(result) {
+      if (!result.committed || !result.snapshot) throw new Error("Room counter update failed");
+      const id = "room" + result.snapshot.val();
+      return db.ref("rooms/" + id).set({
+        passA: a,
+        passB: b,
+        active: true,
+        messages: {},
+        media: "",
+        counter: 0,
+        joinedA: false,
+        joinedB: false,
+        createdAt: Date.now()
+      }).then(function() {
+        document.getElementById("passA").value = "";
+        document.getElementById("passB").value = "";
+        toast("Room " + id + " created ✓", "success");
+      });
+    });
+  }).catch(function(err) {
+    toast("Error: " + err.message, "error");
+  }).finally(function() {
+    hideLoader();
+  });
+}
+
+function loadRooms() {
+  const container = document.getElementById("roomsList");
+  container.innerHTML = '<div class="empty-rooms">Loading…</div>';
+  if (roomsListenerOn) {
+    db.ref("rooms").off("value");
+  }
+  db.ref("rooms").on("value", function(snap) {
+    const rooms = snap.val() || {};
+    container.innerHTML = "";
+    const keys = Object.keys(rooms);
+    if (!keys.length) {
+      container.innerHTML = '<div class="empty-rooms">No rooms yet. Create one above.</div>';
+      return;
+    }
+    keys.forEach(function(r) {
+      const room = rooms[r];
+      const msgs = room.messages || {};
+      const msgCount = Object.keys(msgs).length;
+      const isActive = !!room.active;
+      let histHTML = "";
+      Object.values(msgs).forEach(function(m) {
+        histHTML += '<div class="h-msg"><span class="h-time">[' + esc(m.time || "?") + ']</span> <span class="h-name">' + esc(m.name || "?") + '</span>: ' + esc(m.text || "") + "</div>";
+      });
+      if (!histHTML) histHTML = "<div style='color:var(--muted)'>No messages yet.</div>";
+      const card = document.createElement("div");
+      card.className = "room-card";
+      card.innerHTML =
+        '<div class="room-header"><span class="room-title">' + r + '</span><span class="status-badge ' + (isActive ? "status-active" : "status-closed") + '">' + (isActive ? "ACTIVE" : "CLOSED") + "</span></div>" +
+        '<div class="room-meta">Messages: ' + msgCount + " &nbsp;|&nbsp; PassA: " + "•".repeat(room.passA ? room.passA.length : 0) + " &nbsp;|&nbsp; PassB: " + "•".repeat(room.passB ? room.passB.length : 0) + "</div>" +
+        '<div class="room-actions">' +
+        '<button class="btn btn-secondary btn-sm" onclick="toggleRoom(\'' + r + '\')">⏸ Toggle</button>' +
+        '<button class="btn btn-warn btn-sm" onclick="clearMessages(\'' + r + '\')">🗑 Clear</button>' +
+        '<button class="btn btn-danger btn-sm" onclick="deleteRoom(\'' + r + '\')">✕ Delete</button>' +
+        '<button class="btn btn-ghost btn-sm" onclick="toggleHist(\'' + r + '\')">💬 History</button>' +
+        "</div>" +
+        '<div id="h-' + r + '" class="chat-history">' + histHTML + "</div>";
+      container.appendChild(card);
+    });
+  }, function(err) {
+    container.innerHTML = '<div class="empty-rooms" style="color:var(--danger)">Firebase error: ' + err.message + "</div>";
+  });
+  roomsListenerOn = true;
+}
+
+function toggleRoom(r) {
+  db.ref("rooms/" + r + "/active").once("value").then(function(snap) {
+    const next = !snap.val();
+    return db.ref("rooms/" + r + "/active").set(next).then(function() {
+      toast("Room " + r + " " + (next ? "opened" : "closed"), "success");
+    });
+  });
+}
+function clearMessages(r) {
+  modal("🗑 Clear Messages", "Delete all messages in " + r + "? Cannot be undone.", "Clear", "btn-danger", function() {
+    db.ref("rooms/" + r + "/messages").remove().then(function() {
+      toast("Messages cleared ✓", "success");
+    }).catch(function(e) {
+      toast("Error: " + e.message, "error");
+    });
+  });
+}
+function deleteRoom(r) {
+  modal("✕ Delete Room", "Permanently delete " + r + " and all its data?", "Delete", "btn-danger", function() {
+    db.ref("rooms/" + r).remove().then(function() {
+      toast(r + " deleted ✓", "success");
+    }).catch(function(e) {
+      toast("Error: " + e.message, "error");
+    });
+  });
+}
+function toggleHist(r) {
+  const el = document.getElementById("h-" + r);
+  el.style.display = el.style.display === "block" ? "none" : "block";
+}
+
+function join() {
+  const role = document.getElementById("roleSelect").value;
+  const pass = document.getElementById("passInput").value.trim();
+  const nameInp = document.getElementById("nameInput").value.trim();
+  if (!role) return toast("Select a role first", "warn");
+  if (!pass) return toast("Enter your password", "warn");
+  if (!nameInp) return toast("Enter your display name", "warn");
+  if (nameInp.length < 2) return toast("Name must be at least 2 characters", "warn");
+  if (nameInp.length > 30) return toast("Name must be at most 30 characters", "warn");
+  showLoader("Finding your room…");
+  db.ref("rooms").once("value").then(function(snap) {
+    const rooms = snap.val() || {};
+    let found = null;
+    let foundRoom = null;
+    for (const r in rooms) {
+      const rm = rooms[r];
+      if (!rm.active) continue;
+      if (role === "A" && rm.passA === pass) { found = r; foundRoom = rm; break; }
+      if (role === "B" && rm.passB === pass) { found = r; foundRoom = rm; break; }
+    }
+    if (!found) return toast("Wrong password or no active room found", "error");
+    currentRoom = found;
+    myRole = role;
+    const otherRole = myRole === "A" ? "B" : "A";
+    const joinField = role === "A" ? "joinedA" : "joinedB";
+    const otherJoinField = otherRole === "A" ? "joinedA" : "joinedB";
+    const otherPresenceName = (((foundRoom || {}).presence || {})[otherRole] || {}).name || "";
+    const mine = nameInp.toLowerCase();
+    const other = String(otherPresenceName).trim().toLowerCase();
+    if (foundRoom && foundRoom[otherJoinField] && other && other === mine) {
+      throw new Error("This name is already used by the other person in this room");
+    }
+    const isAlreadyInRoom = !!(foundRoom && foundRoom[joinField]);
+    const lockRef = db.ref("rooms/" + currentRoom + "/roleLocks/" + myRole);
+    const joinRef = db.ref("rooms/" + currentRoom + "/" + joinField);
+    return (isAlreadyInRoom ? Promise.resolve() : lockRef.remove()).then(function() {
+      return acquireRoleLock(currentRoom, myRole);
+    }).then(function(locked) {
+      if (!locked) {
+        // One recovery pass: stale/leftover lock cleanup + retry.
+        return lockRef.once("value").then(function(lockSnap) {
+          const lock = lockSnap.val();
+          if (!isActiveForeignLock(lock)) {
+            return lockRef.remove().then(function() {
+              return acquireRoleLock(currentRoom, myRole);
+            });
+          }
+          return false;
+        }).then(function(retryLocked) {
+          if (!retryLocked) {
+            throw new Error("This role is already active on another device. Log out there first.");
+          }
+          return true;
+        });
+      }
+      return true;
+    }).then(function() {
+      return joinRef.set(true).then(function() {
+        joinRef.onDisconnect().set(false);
+      });
+    }).then(function() {
+      userName = nameInp;
+      startChat();
+    });
+  }).catch(function(err) {
+    toast("Error: " + err.message, "error");
+  }).finally(function() {
+    hideLoader();
+  });
+}
+
+function setNameHint(msg, type) {
+  const el = document.getElementById("nameHint");
+  if (!el) return;
+  el.textContent = msg || "";
+  el.className = "hint-text" + (type ? " hint-" + type : "");
+}
+
+function validateNameLive() {
+  const role = document.getElementById("roleSelect").value;
+  const pass = document.getElementById("passInput").value.trim();
+  const name = document.getElementById("nameInput").value.trim();
+
+  if (!role || !pass || !name) {
+    setNameHint("", "");
+    return;
+  }
+  if (name.length < 2) {
+    setNameHint("Name must be at least 2 characters", "warn");
+    return;
+  }
+  if (name.length > 30) {
+    setNameHint("Name must be at most 30 characters", "warn");
+    return;
+  }
+
+  db.ref("rooms").once("value").then(function(snap) {
+    const rooms = snap.val() || {};
+    let foundRoom = null;
+    for (const r in rooms) {
+      const rm = rooms[r];
+      if (!rm || !rm.active) continue;
+      if (role === "A" && rm.passA === pass) { foundRoom = rm; break; }
+      if (role === "B" && rm.passB === pass) { foundRoom = rm; break; }
+    }
+
+    if (!foundRoom) {
+      setNameHint("Room/password not found yet", "warn");
+      return;
+    }
+
+    const otherRole = role === "A" ? "B" : "A";
+    const otherJoinField = otherRole === "A" ? "joinedA" : "joinedB";
+    const otherPresenceName = (((foundRoom.presence || {})[otherRole] || {}).name) || "";
+    if (foundRoom[otherJoinField] && otherPresenceName && otherPresenceName.trim().toLowerCase() === name.toLowerCase()) {
+      setNameHint("Name already used by the other person in this room", "error");
+      return;
+    }
+
+    setNameHint("Name is available ✓", "ok");
+  }).catch(function() {
+    setNameHint("Unable to validate name right now", "warn");
+  });
+}
+
+function logoutExistingSession() {
+  const role = document.getElementById("roleSelect").value;
+  const pass = document.getElementById("passInput").value.trim();
+  if (!role) return toast("Select a role first", "warn");
+  if (!pass) return toast("Enter your password", "warn");
+
+  showLoader("Finding active session…");
+  db.ref("rooms").once("value").then(function(snap) {
+    const rooms = snap.val() || {};
+    let targetRoom = null;
+    let targetRole = role;
+
+    for (const r in rooms) {
+      const rm = rooms[r] || {};
+      if (role === "A" && rm.passA === pass) { targetRoom = r; targetRole = "A"; break; }
+      if (role === "B" && rm.passB === pass) { targetRoom = r; targetRole = "B"; break; }
+    }
+
+    if (!targetRoom) {
+      throw new Error("Password/role not found");
+    }
+
+    const updates = {};
+    updates["rooms/" + targetRoom + "/roleLocks/" + targetRole] = null;
+    updates["rooms/" + targetRoom + "/presence/" + targetRole + "/online"] = false;
+    updates["rooms/" + targetRoom + "/presence/" + targetRole + "/typing"] = false;
+    updates["rooms/" + targetRoom + "/presence/" + targetRole + "/lastSeen"] = Date.now();
+    updates["rooms/" + targetRoom + "/joined" + targetRole] = false;
+    return db.ref().update(updates).then(function() {
+      toast("Existing session logged out. You can join now ✓", "success");
+    });
+  }).catch(function(err) {
+    if (err && err.message === "Password/role not found") {
+      toast("No matching role/password found", "error");
+    } else {
+      toast("Error: " + (err && err.message ? err.message : "Unknown error"), "error");
+    }
+  }).finally(function() {
+    hideLoader();
+  });
+}
+
+function getAutoName(roomId) {
+  return new Promise(function(resolve) {
+    db.ref("rooms/" + roomId + "/counter").transaction(
+      function(x) { return (x || 0) + 1; },
+      function(err, committed, snap) {
+        if (err || !committed || !snap) return resolve("Person ?");
+        resolve("Person " + snap.val());
+      }
+    );
+  });
+}
+
+function startChat() {
+  document.getElementById("roomLabel").textContent = currentRoom;
+  document.getElementById("roleLabel").textContent = "Person " + myRole;
+  showPage("chatPage");
+  listenMessages();
+  listenMedia();
+  listenPresence();
+  listenTyping();
+  setupPresence();
+  startRoleLockHeartbeat();
+  setUnreadCount(0);
+  knownMessageIds = new Set();
+  otherPresence = { online: false, lastSeen: 0 };
+  if (presenceTick) clearInterval(presenceTick);
+  presenceTick = setInterval(renderPresenceStatus, 30000);
+  renderPresenceStatus();
+  setTimeout(function() { scrollMessagesToBottom(false); }, 50);
+}
+
+function send() {
+  const text = document.getElementById("msgBox").value.trim();
+  if (!text || !currentRoom || isSending) return;
+  if (text.length > MAX_MESSAGE_LEN) {
+    return toast("Message too long (max " + MAX_MESSAGE_LEN + " chars)", "warn");
+  }
+
+  isSending = true;
+  setSendButtonState(true);
+
+  db.ref("rooms/" + currentRoom + "/messages").push({
+    text: text,
+    sender: myRole,
+    name: userName || "Unknown",
+    time: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
+    sentAt: Date.now()
+  }).then(function() {
+    document.getElementById("msgBox").value = "";
+    scrollMessagesToBottom(true);
+  }).catch(function(err) {
+    toast("Send failed: " + err.message, "error");
+  }).finally(function() {
+    isSending = false;
+    setSendButtonState(false);
+  });
+}
+
+function listenMessages() {
+  if (msgListener) db.ref("rooms/" + msgListener + "/messages").off("value");
+  msgListener = currentRoom;
+  const container = document.getElementById("messages");
+  const noMsgs = document.getElementById("noMsgs");
+  db.ref("rooms/" + currentRoom + "/messages").on("value", function(snap) {
+    const data = snap.val() || {};
+    const keys = Object.keys(data);
+    container.innerHTML = "";
+    if (!keys.length) {
+      noMsgs.style.display = "block";
+      container.appendChild(noMsgs);
+      return;
+    }
+    noMsgs.style.display = "none";
+    let lastDay = "";
+    let newOtherMessages = 0;
+    const nextKnown = new Set();
+    keys.sort(function(a, b) {
+      const ax = data[a] && data[a].sentAt ? data[a].sentAt : 0;
+      const bx = data[b] && data[b].sentAt ? data[b].sentAt : 0;
+      return ax - bx;
+    });
+    keys.forEach(function(id) {
+      const m = data[id] || {};
+      const sentAt = m.sentAt || 0;
+      const dayLabel = formatDayLabel(sentAt || Date.now());
+      if (dayLabel !== lastDay) {
+        lastDay = dayLabel;
+        const sep = document.createElement("div");
+        sep.className = "day-divider";
+        sep.textContent = dayLabel;
+        container.appendChild(sep);
+      }
+      const div = document.createElement("div");
+      div.className = "msg " + (m.sender === myRole ? "me" : "other");
+      div.innerHTML = '<div class="msg-name">' + esc(m.name || "?") + "</div>" + esc(m.text || "") + '<div class="msg-time">' + esc(formatTime(sentAt, m.time || "")) + "</div>";
+      container.appendChild(div);
+      if (!knownMessageIds.has(id) && document.hidden && m.sender !== myRole) newOtherMessages++;
+      nextKnown.add(id);
+    });
+    knownMessageIds = nextKnown;
+    if (newOtherMessages > 0) setUnreadCount(unreadCount + newOtherMessages);
+    scrollMessagesToBottom(false);
+  });
+}
+
+function listenPresence() {
+  if (presenceListener) db.ref("rooms/" + presenceListener + "/presence").off("value");
+  presenceListener = currentRoom;
+  const otherRole = myRole === "A" ? "B" : "A";
+  db.ref("rooms/" + currentRoom + "/presence/" + otherRole).on("value", function(snap) {
+    const p = snap.val() || {};
+    otherPresence.online = !!p.online;
+    otherPresence.lastSeen = p.lastSeen || 0;
+    renderPresenceStatus();
+  });
+}
+
+function listenTyping() {
+  if (typingListener) db.ref("rooms/" + typingListener + "/presence").off("value");
+  typingListener = currentRoom;
+  const otherRole = myRole === "A" ? "B" : "A";
+  const el = document.getElementById("typingIndicator");
+  db.ref("rooms/" + currentRoom + "/presence/" + otherRole).on("value", function(snap) {
+    const p = snap.val() || {};
+    const nm = p.name || ("Person " + otherRole);
+    el.textContent = p.typing ? (nm + " is typing...") : "";
+  });
+}
+
+function getYTid(url) {
+  try {
+    if (url.includes("youtu.be/")) return url.split("youtu.be/")[1].split("?")[0];
+    if (url.includes("v=")) return new URL(url).searchParams.get("v");
+  } catch (_) {}
+  return null;
+}
+
+function loadYouTubeApi() {
+  return new Promise(function(resolve, reject) {
+    if (window.YT && window.YT.Player) return resolve();
+    const timer = setTimeout(function() {
+      reject(new Error("YouTube API load timeout"));
+    }, 10000);
+    const done = function() {
+      clearTimeout(timer);
+      resolve();
+    };
+    const prev = window.onYouTubeIframeAPIReady;
+    window.onYouTubeIframeAPIReady = function() {
+      if (typeof prev === "function") prev();
+      done();
+    };
+    if (!ytApiLoading) {
+      ytApiLoading = true;
+      const tag = document.createElement("script");
+      tag.src = "https://www.youtube.com/iframe_api";
+      tag.onerror = function() {
+        clearTimeout(timer);
+        reject(new Error("Failed to load YouTube API"));
+      };
+      document.head.appendChild(tag);
+    }
+  });
+}
+
+function clearMediaSyncTimer() {
+  if (mediaSyncTimer) {
+    clearInterval(mediaSyncTimer);
+    mediaSyncTimer = null;
+  }
+}
+
+function clearSessionLockTimer() {
+  if (sessionLockTimer) {
+    clearInterval(sessionLockTimer);
+    sessionLockTimer = null;
+  }
+}
+
+function isActiveForeignLock(lockObj) {
+  if (!lockObj || !lockObj.sessionId) return false;
+  if (lockObj.sessionId === mySessionId) return false;
+  const now = Date.now();
+  const updatedAt = Number(lockObj.updatedAt || 0);
+  // If timestamp is badly in future, treat lock as stale/corrupt.
+  if (!updatedAt || updatedAt > now + FUTURE_LOCK_GRACE_MS) return false;
+  return (now - updatedAt) < ROLE_LOCK_STALE_MS;
+}
+
+function acquireRoleLock(roomId, role) {
+  const ref = db.ref("rooms/" + roomId + "/roleLocks/" + role);
+  return ref.transaction(function(cur) {
+    if (isActiveForeignLock(cur)) return;
+    return {
+      sessionId: mySessionId,
+      updatedAt: Date.now()
+    };
+  }).then(function(result) {
+    if (result && result.committed) {
+      // Ensure lock is auto-cleared on abrupt tab/app close.
+      ref.onDisconnect().remove();
+      return true;
+    }
+    return false;
+  });
+}
+
+function refreshRoleLock() {
+  if (!currentRoom || !myRole) return;
+  const ref = db.ref("rooms/" + currentRoom + "/roleLocks/" + myRole);
+  ref.once("value").then(function(snap) {
+    const cur = snap.val();
+
+    // Missing lock can happen on reconnect/onDisconnect races; recover quietly.
+    if (!cur) {
+      return acquireRoleLock(currentRoom, myRole).then(function(ok) {
+        if (!ok) {
+          toast("You were logged out: role used on another device", "error");
+          exitChat();
+        }
+      });
+    }
+
+    // If another active session owns this role, force logout.
+    if (cur.sessionId !== mySessionId) {
+      if (isActiveForeignLock(cur)) {
+        toast("You were logged out: role used on another device", "error");
+        exitChat();
+        return;
+      }
+      // Stale/corrupt foreign lock -> clear and reacquire.
+      return ref.remove().then(function() {
+        return acquireRoleLock(currentRoom, myRole).then(function(ok) {
+          if (!ok) {
+            toast("You were logged out: role used on another device", "error");
+            exitChat();
+          }
+        });
+      });
+    }
+
+    // Normal heartbeat refresh for this session.
+    return ref.update({ updatedAt: Date.now() });
+  }).catch(function() {});
+}
+
+function startRoleLockHeartbeat() {
+  clearSessionLockTimer();
+  sessionLockTimer = setInterval(refreshRoleLock, 6000);
+}
+
+function releaseRoleLock() {
+  if (!currentRoom || !myRole) return Promise.resolve();
+  const ref = db.ref("rooms/" + currentRoom + "/roleLocks/" + myRole);
+  ref.onDisconnect().cancel();
+  return ref.transaction(function(cur) {
+    if (!cur || cur.sessionId !== mySessionId) return;
+    return null;
+  }).then(function() {}).catch(function() {});
+}
+
+function normalizeMediaState(raw) {
+  if (!raw) return null;
+  if (typeof raw === "string") {
+    const id = getYTid(raw);
+    if (!id) return null;
+    return {
+      url: raw,
+      videoId: id,
+      t: 0,
+      playing: false,
+      by: "",
+      updatedAt: 0
+    };
+  }
+  if (typeof raw === "object") {
+    const url = raw.url || "";
+    const videoId = raw.videoId || getYTid(url);
+    if (!videoId) return null;
+    return {
+      url: url,
+      videoId: videoId,
+      t: Number(raw.t || 0),
+      playing: !!raw.playing,
+      by: raw.by || "",
+      updatedAt: Number(raw.updatedAt || 0)
+    };
+  }
+  return null;
+}
+
+function publishMediaState(partial) {
+  if (!currentRoom || !ytPlayer || !ytReady || applyingRemoteMedia) return;
+  const nowMs = Date.now();
+  if (nowMs - lastPublishedMediaTs < 700) return;
+  const state = ytPlayer.getPlayerState ? ytPlayer.getPlayerState() : -1;
+  const isPlaying = state === 1;
+  const payload = {
+    url: partial.url || "",
+    videoId: partial.videoId || "",
+    t: typeof partial.t === "number" ? partial.t : (ytPlayer.getCurrentTime ? ytPlayer.getCurrentTime() : 0),
+    playing: typeof partial.playing === "boolean" ? partial.playing : isPlaying,
+    by: mediaClientId,
+    updatedAt: nowMs
+  };
+  lastPublishedMediaTs = nowMs;
+  db.ref("rooms/" + currentRoom + "/media").set(payload).catch(function() {});
+}
+
+function applyRemoteMediaState(state) {
+  if (!ytPlayer || !ytReady || !state) return;
+  applyingRemoteMedia = true;
+  const target = Math.max(0, Number(state.t || 0));
+  const now = ytPlayer.getCurrentTime ? ytPlayer.getCurrentTime() : 0;
+  if (Math.abs(now - target) > 1.2) {
+    ytPlayer.seekTo(target, true);
+  }
+  if (state.playing) {
+    ytPlayer.playVideo();
+  } else {
+    ytPlayer.pauseVideo();
+  }
+  setTimeout(function() { applyingRemoteMedia = false; }, 200);
+}
+
+function ensureSyncedPlayer(state) {
+  const host = document.getElementById("player");
+  if (!host) return;
+  const ensureReady = loadYouTubeApi();
+  ensureReady.then(function() {
+    if (!ytPlayer || !ytReady) {
+      host.innerHTML = '<div id="ytSyncPlayer"></div>';
+      currentVideoId = state.videoId;
+      ytPlayer = new YT.Player("ytSyncPlayer", {
+        height: "200",
+        width: "100%",
+        videoId: state.videoId,
+        playerVars: { playsinline: 1, rel: 0 },
+        events: {
+          onReady: function() {
+            ytReady = true;
+            applyRemoteMediaState(state);
+            clearMediaSyncTimer();
+            mediaSyncTimer = setInterval(function() {
+              if (!ytPlayer || !ytReady || applyingRemoteMedia) return;
+              const ps = ytPlayer.getPlayerState ? ytPlayer.getPlayerState() : -1;
+              if (ps === 1) publishMediaState({ url: state.url, videoId: state.videoId });
+            }, 1000);
+          },
+          onStateChange: function() {
+            if (!ytPlayer || !ytReady || applyingRemoteMedia) return;
+            publishMediaState({ url: state.url, videoId: state.videoId });
+          }
+        }
+      });
+      return;
+    }
+    const currentId = currentVideoId || (ytPlayer.getVideoData ? ytPlayer.getVideoData().video_id : "");
+    if (currentId !== state.videoId) {
+      // Recreate player on video switch to avoid black-screen stuck states.
+      applyingRemoteMedia = false;
+      clearMediaSyncTimer();
+      if (ytPlayer && ytPlayer.destroy) ytPlayer.destroy();
+      ytPlayer = null;
+      ytReady = false;
+      currentVideoId = "";
+      host.innerHTML = '<div id="ytSyncPlayer"></div>';
+      ytPlayer = new YT.Player("ytSyncPlayer", {
+        height: "200",
+        width: "100%",
+        videoId: state.videoId,
+        playerVars: { playsinline: 1, rel: 0 },
+        events: {
+          onReady: function() {
+            ytReady = true;
+            currentVideoId = state.videoId;
+            applyRemoteMediaState(state);
+            clearMediaSyncTimer();
+            mediaSyncTimer = setInterval(function() {
+              if (!ytPlayer || !ytReady || applyingRemoteMedia) return;
+              const ps = ytPlayer.getPlayerState ? ytPlayer.getPlayerState() : -1;
+              if (ps === 1) publishMediaState({ url: state.url, videoId: state.videoId });
+            }, 1000);
+          },
+          onStateChange: function() {
+            if (!ytPlayer || !ytReady || applyingRemoteMedia) return;
+            publishMediaState({ url: state.url, videoId: state.videoId });
+          }
+        }
+      });
+    } else {
+      applyRemoteMediaState(state);
+    }
+  }).catch(function(err) {
+    toast("YouTube sync unavailable: " + err.message, "error");
+  });
+}
+
+function listenMedia() {
+  if (mediaListener) db.ref("rooms/" + mediaListener + "/media").off("value");
+  mediaListener = currentRoom;
+  lastMediaStateTs = 0;
+  db.ref("rooms/" + currentRoom + "/media").on("value", function(snap) {
+    const raw = snap.val();
+    const player = document.getElementById("player");
+    if (!raw) {
+      player.innerHTML = "";
+      ytReady = false;
+      clearMediaSyncTimer();
+      if (ytPlayer && ytPlayer.destroy) ytPlayer.destroy();
+      ytPlayer = null;
+      currentVideoId = "";
+      return;
+    }
+    const state = normalizeMediaState(raw);
+    if (!state) {
+      player.innerHTML = "";
+      return;
+    }
+    if (state.by === mediaClientId && ytPlayer) return;
+    if (state.updatedAt && state.updatedAt <= lastMediaStateTs) return;
+    lastMediaStateTs = state.updatedAt || lastMediaStateTs;
+    ensureSyncedPlayer(state);
+  });
+}
+
+function setMedia() {
+  if (!currentRoom) return;
+  const link = document.getElementById("mediaLink").value.trim();
+  if (!link) return toast("Enter a YouTube URL", "warn");
+  const id = getYTid(link);
+  if (!id) return toast("Please enter a valid YouTube link", "warn");
+  db.ref("rooms/" + currentRoom + "/media").set({
+    url: link,
+    videoId: id,
+    t: 0,
+    playing: false,
+    by: mediaClientId,
+    updatedAt: Date.now()
+  });
+  toast("Media set ✓", "success");
+}
+
+function removeMedia() {
+  if (!currentRoom) return;
+  db.ref("rooms/" + currentRoom + "/media").set("");
+  document.getElementById("mediaLink").value = "";
+  clearMediaSyncTimer();
+  if (ytPlayer && ytPlayer.destroy) ytPlayer.destroy();
+  ytPlayer = null;
+  currentVideoId = "";
+  ytReady = false;
+  toast("Media removed", "success");
+}
+
+function changeMyPassword() {
+  if (!currentRoom || !myRole) return;
+  modalInput(
+    "🔑 Change My Password",
+    "New password for Person " + myRole + ":",
+    "New password…",
+    "Update",
+    "btn-primary",
+    function(newPass) {
+      if (!newPass || newPass.length < 3) return toast("Password too short (min 3)", "warn");
+      db.ref("rooms").once("value").then(function(snap) {
+        const rooms = snap.val() || {};
+        for (const r in rooms) {
+          if (r === currentRoom) continue;
+          const rm = rooms[r];
+          if (rm.passA === newPass || rm.passB === newPass) {
+            return toast("Password already used in another room", "error");
+          }
+        }
+        const own = rooms[currentRoom] || {};
+        const otherSlot = myRole === "A" ? own.passB : own.passA;
+        if (otherSlot === newPass) return toast("That's the other person's password", "error");
+        const field = myRole === "A" ? "passA" : "passB";
+        return db.ref("rooms/" + currentRoom + "/" + field).set(newPass).then(function() {
+          toast("Password updated ✓", "success");
+        });
+      }).catch(function(e) {
+        toast("Error: " + e.message, "error");
+      });
+    }
+  );
+}
+
+function confirmExit() {
+  modal("⬅ Leave Chat", "Are you sure you want to leave this room?", "Leave", "btn-danger", exitChat);
+}
+function exitChat() {
+  clearPresence();
+  setTypingState(false);
+  clearSessionLockTimer();
+  if (currentRoom && myRole) {
+    const joinField = myRole === "A" ? "joinedA" : "joinedB";
+    const joinRef = db.ref("rooms/" + currentRoom + "/" + joinField);
+    joinRef.set(false).catch(function() {});
+    joinRef.onDisconnect().cancel();
+  }
+  releaseRoleLock();
+  if (msgListener) {
+    db.ref("rooms/" + msgListener + "/messages").off("value");
+    msgListener = null;
+  }
+  if (mediaListener) {
+    db.ref("rooms/" + mediaListener + "/media").off("value");
+    mediaListener = null;
+  }
+  clearMediaSyncTimer();
+  if (ytPlayer && ytPlayer.destroy) ytPlayer.destroy();
+  ytPlayer = null;
+  ytReady = false;
+  lastMediaStateTs = 0;
+  if (presenceListener) {
+    db.ref("rooms/" + presenceListener + "/presence").off("value");
+    presenceListener = null;
+  }
+  if (typingListener) {
+    db.ref("rooms/" + typingListener + "/presence").off("value");
+    typingListener = null;
+  }
+  currentRoom = null;
+  myRole = "";
+  userName = "";
+  isTypingSent = false;
+  if (typingTimeout) {
+    clearTimeout(typingTimeout);
+    typingTimeout = null;
+  }
+  if (presenceTick) {
+    clearInterval(presenceTick);
+    presenceTick = null;
+  }
+  knownMessageIds = new Set();
+  otherPresence = { online: false, lastSeen: 0 };
+  setUnreadCount(0);
+  document.getElementById("messages").innerHTML = "";
+  document.getElementById("player").innerHTML = "";
+  document.getElementById("mediaLink").value = "";
+  document.getElementById("passInput").value = "";
+  document.getElementById("nameInput").value = "";
+  setNameHint("", "");
+  document.getElementById("typingIndicator").textContent = "";
+  showPage("joinPage");
+}
+
+function goJoin() {
+  clearSessionLockTimer();
+  if (currentRoom && myRole) {
+    const joinField = myRole === "A" ? "joinedA" : "joinedB";
+    const joinRef = db.ref("rooms/" + currentRoom + "/" + joinField);
+    joinRef.set(false).catch(function() {});
+    joinRef.onDisconnect().cancel();
+  }
+  releaseRoleLock();
+  db.ref("rooms").off("value");
+  roomsListenerOn = false;
+  showPage("joinPage");
+}
+
+document.addEventListener("DOMContentLoaded", function() {
+  function setAppHeight() {
+    const h = (window.visualViewport && window.visualViewport.height) ? window.visualViewport.height : window.innerHeight;
+    document.documentElement.style.setProperty("--app-height", h + "px");
+  }
+  setAppHeight();
+  window.addEventListener("resize", setAppHeight);
+  window.addEventListener("orientationchange", setAppHeight);
+  if (window.visualViewport) {
+    window.visualViewport.addEventListener("resize", setAppHeight);
+    window.visualViewport.addEventListener("scroll", setAppHeight);
+  }
+
+  document.getElementById("msgBox").addEventListener("keydown", function(e) {
+    if (e.key === "Enter" && !e.shiftKey) {
+      e.preventDefault();
+      send();
+    }
+  });
+  document.getElementById("msgBox").addEventListener("focus", function() {
+    setTimeout(function() { scrollMessagesToBottom(true); }, 180);
+  });
+  document.getElementById("nameInput").addEventListener("input", validateNameLive);
+  document.getElementById("roleSelect").addEventListener("change", validateNameLive);
+  document.getElementById("msgBox").addEventListener("input", function() {
+    if (!currentRoom) return;
+    setTypingState(true);
+    if (typingTimeout) clearTimeout(typingTimeout);
+    typingTimeout = setTimeout(function() {
+      setTypingState(false);
+    }, 1200);
+  });
+  document.addEventListener("visibilitychange", function() {
+    if (!document.hidden) setUnreadCount(0);
+  });
+  window.addEventListener("beforeunload", function() {
+    clearPresence();
+  });
+  document.getElementById("passInput").addEventListener("keydown", function(e) {
+    if (e.key === "Enter") join();
+  });
+  document.getElementById("passInput").addEventListener("input", validateNameLive);
+  showPage("joinPage");
+});
+</script>
+</body>
+</html>
